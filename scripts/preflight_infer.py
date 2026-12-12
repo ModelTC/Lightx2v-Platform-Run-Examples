@@ -181,8 +181,8 @@ def validate(inputs: PreflightInputs) -> list[str]:
     if inputs.audio_path is not None and not inputs.audio_path.is_file():
         errors.append(f"input audio does not exist: {inputs.audio_path}")
 
-    if inputs.result_ext not in {"png", "mp4"}:
-        errors.append(f"result_ext must be png or mp4; got {inputs.result_ext!r}")
+    if inputs.result_ext not in {"glb", "mp4", "png"}:
+        errors.append(f"result_ext must be glb, mp4 or png; got {inputs.result_ext!r}")
 
     for command in ("python", "tee"):
         if shutil.which(command) is None:

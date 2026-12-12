@@ -3,7 +3,7 @@ set -eo pipefail
 
 repo_path=/data/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/LightX2V
-model_path=/data/models/Wan2.1-T2V-1.3B
+model_path=/data/dummy_models/Wan2.1-T2V-1.3B
 config_path="${repo_path}/configs/metax/single/wan21_1_3b_self_forcing_t2v_480p_81f.json"
 
 case_id=wan21_1_3b_self_forcing_t2v_480p_81f
@@ -17,7 +17,7 @@ result_ext=mp4
 output_width=832
 output_height=480
 output_frames=81
-infer_steps=4
+infer_steps=10
 offload_strategy=none
 reference_script="${lightx2v_path}/scripts/self_forcing/run_wan_t2v_sf.sh"
 world_size=1
@@ -30,6 +30,7 @@ source "${repo_path}/scripts/metax/metax_env.sh"
 
 source "${repo_path}/scripts/lib/infer_runtime.sh"
 source "${lightx2v_path}/scripts/base/base.sh"
+export LIGHTX2V_PROFILE_OPS=1
 export PROFILING_DEBUG_LEVEL="${INFER_PROFILE_LEVEL:-2}"
 
 lightx2v_infer() {

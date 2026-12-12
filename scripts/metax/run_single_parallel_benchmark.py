@@ -14,20 +14,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from . import run_infer_suite
+else:
+    import run_infer_suite
+
 REPO = Path("/data/Lightx2v-Platform-Run-Examples")
 INFER = REPO / "scripts" / "metax" / "infer" / "single"
 SUITES = REPO / "logs" / "metax" / "infer" / "suites"
 
-CASES = (
-    ("wan21_1_3b_t2v_480p_81f", "run_wan21_1_3b_t2v_480p_81f.sh"),
-    ("longcat_image_t2i_1344x768", "run_longcat_image_t2i_1344x768.sh"),
-    ("qwen_image_2512_t2i_1664x928", "run_qwen_image_2512_t2i_1664x928.sh"),
-    ("flux2_dev_t2i_1344x768", "run_flux2_dev_t2i_1344x768.sh"),
-    ("wan22_moe_a14b_t2v_480p_81f", "run_wan22_moe_a14b_t2v_480p_81f.sh"),
-    ("wan22_moe_a14b_t2v_720p_81f", "run_wan22_moe_a14b_t2v_720p_81f.sh"),
-    ("hunyuan_video_15_t2v_480p_121f", "run_hunyuan_video_15_t2v_480p_121f.sh"),
-    ("hunyuan_video_15_t2v_720p_121f", "run_hunyuan_video_15_t2v_720p_121f.sh"),
-    ("ltx2_3_22b_dev_s2v_768x512_241f", "run_ltx2_3_22b_dev_s2v_768x512_241f.sh"),
+CASES = tuple(
+    (case_id, Path(script).name)
+    for group, case_id, script in run_infer_suite.CASES
+    if group == "single"
 )
 
 
@@ -66,7 +65,7 @@ def main() -> int:
     state: dict[str, Any] = {
         "suite_id": args.suite_id,
         "platform": "metax_cuda",
-        "mode": "parallel_single_card_no_save",
+        "mode": "parallel_single_card",
         "started_at_utc": utc_now(),
         "finished_at_utc": None,
         "status": "running",
@@ -130,19 +129,19 @@ def main() -> int:
                 metrics = metrics if isinstance(metrics, dict) else {}
                 profile = metrics.get("profile_seconds")
                 profile = profile if isinstance(profile, dict) else {}
-                valid = (
-                    result.returncode == 0
-                    and record.get("status") == "succeeded"
-                    and isinstance(metrics.get("dit_steady_state_seconds"), (int, float))
-                    and metrics["dit_steady_state_seconds"] > 0
-                    and isinstance(profile.get("pipeline"), (int, float))
-                    and profile["pipeline"] > 0
-                )
+                valid = False
+                validation_reason = f"script exited with status {result.returncode}"
+                if result.returncode == 0:
+                    valid, validation_reason = run_infer_suite.validate_successful_case(
+                        {"case_id": case_id, "attempts": [run_entry]},
+                        require_dit_profile=True,
+                    )
                 run_entry.update(
                     {
                         "finished_at_utc": utc_now(),
                         "exit_code": result.returncode,
                         "valid": valid,
+                        "validation_error": None if valid else validation_reason,
                         "steady_dit_seconds_per_step": metrics.get("dit_steady_state_seconds"),
                         "pipeline_cost_seconds": profile.get("pipeline"),
                     }

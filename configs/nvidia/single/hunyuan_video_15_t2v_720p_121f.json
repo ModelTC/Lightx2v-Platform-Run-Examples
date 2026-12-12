@@ -1,8 +1,10 @@
 {
-    "infer_steps": 50,
+    "infer_steps": 10,
     "transformer_model_name": "720p_t2v",
     "fps": 24,
-    "target_video_length": 121,
+    "request_defaults": {
+        "num_frames": 121
+    },
     "vae_stride": [
         4,
         16,
@@ -12,7 +14,7 @@
     "sample_guide_scale": 6.0,
     "aspect_ratio": "16:9",
     "enable_cfg": true,
-    "attn_type": "flash_attn2",
+    "attn_type": "torch_sdpa",
     "cpu_offload": false,
     "qwen25vl_cpu_offload": true,
     "byt5_cpu_offload": false,

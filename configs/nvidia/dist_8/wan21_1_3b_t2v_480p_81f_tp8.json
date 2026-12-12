@@ -1,0 +1,31 @@
+{
+    "infer_steps": 10,
+    "dummy_model": true,
+    "dit_original_ckpt": "/data/nvme1/dummy_models/Wan2.1-T2V-1.3B/diffusion_pytorch_model.safetensors",
+    "t5_original_ckpt": "",
+    "vae_path": "",
+    "text_len": 512,
+    "request_defaults": {
+        "num_frames": 81,
+        "size": [
+            480,
+            832
+        ]
+    },
+    "self_attn_1_type": "torch_sdpa",
+    "cross_attn_1_type": "torch_sdpa",
+    "cross_attn_2_type": "torch_sdpa",
+    "sample_guide_scale": 6.0,
+    "sample_shift": 8,
+    "enable_cfg": true,
+    "cpu_offload": false,
+    "modulate_type": "torch",
+    "rope_type": "torch_real_rope",
+    "layer_norm_type": "torch",
+    "rms_norm_type": "torch",
+    "use_compile": false,
+    "parallel": {
+        "tensor_p_size": 8,
+        "wan_uneven_attention_heads": true
+    }
+}

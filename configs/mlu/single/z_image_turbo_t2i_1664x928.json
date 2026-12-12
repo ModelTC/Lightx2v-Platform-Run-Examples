@@ -1,7 +1,9 @@
 {
-    "aspect_ratio": "16:9",
+    "request_defaults": {
+        "aspect_ratio": "16:9"
+    },
     "num_channels_latents": 16,
-    "infer_steps": 9,
+    "infer_steps": 10,
     "attn_type": "mlu_flash_attn",
     "enable_cfg": false,
     "sample_guide_scale": 0.0,
@@ -11,5 +13,6 @@
     "modulate_type": "torch",
     "rope_type": "torch_real_rope",
     "layer_norm_type": "torch",
-    "rms_norm_type": "mlu_rms_norm"
+    "rms_norm_type": "torch",
+    "use_compile": false
 }

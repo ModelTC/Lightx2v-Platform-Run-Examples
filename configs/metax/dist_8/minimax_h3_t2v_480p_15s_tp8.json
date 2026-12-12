@@ -1,0 +1,27 @@
+{
+    "infer_steps": 10,
+    "fps": 24,
+    "enable_cfg": false,
+    "cpu_offload": true,
+    "offload_granularity": "block",
+    "use_adaln_cache": false,
+    "allow_online_adaln_offload": true,
+    "text_encoder_cpu_offload": true,
+    "text_encoder_offload_granularity": "block",
+    "vae_cpu_offload": true,
+    "attn_type": "metax_flash_attn2",
+    "qwen3vl_attn_type": "metax_flash_attn2",
+    "rms_type": "torch_native",
+    "rope_type": "torch_real_rope",
+    "use_compile": false,
+    "video_flow_shift": 12.0,
+    "audio_flow_shift": 3.0,
+    "vae_spatial_scale_factor": 16,
+    "parallel": {
+        "tensor_p_size": 8
+    },
+    "request_defaults": {
+        "num_frames": 362,
+        "size": [480, 832]
+    }
+}

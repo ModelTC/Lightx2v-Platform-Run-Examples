@@ -1,10 +1,9 @@
 # MetaX C500 离线推理
 
-本目录提供与 Ascend 64 GiB 基线同规格的 MetaX C500 推理入口：
+本目录提供 MetaX C500 推理入口：
 
-- 11 个单卡用例：`infer/single/`
-- 1 个双卡 SP2 用例：`infer/dist_2/`
-- 11 个八卡用例：`infer/dist_8/`
+- 14 个单卡用例：`infer/single/`
+- 10 个八卡用例：`infer/dist_8/`
 - 完整套件、脱离终端运行和断点恢复工具
 
 固定使用以下本机资源：
@@ -12,13 +11,17 @@
 | 资源 | 路径 |
 | --- | --- |
 | Examples 项目 | `/data/Lightx2v-Platform-Run-Examples` |
-| LightX2V 项目 | `/data/LightX2V-metax` |
-| 模型权重 | `/data/models` |
+| 单卡和八卡 LightX2V 项目 | `/data/LightX2V` |
+| 单卡和八卡 dummy 模型 | `/data/dummy_models` |
 | MetaX 配置 | `/data/Lightx2v-Platform-Run-Examples/configs/metax` |
 
 ## 性能配置
 
-配置使用当前全重 BF16，不启用蒸馏、权重量化或特征缓存。
+单卡和八卡规格来自同一套性能矩阵。DiT 与 MiniMax H3 的 Qwen3-VL 文本编码使用 `metax_flash_attn2`。入口运行 10 步并设置 `LIGHTX2V_PROFILE_OPS=1`。模型准备、用例规格及 Wan 2.1 八卡引擎依赖见 [NVIDIA 性能用例](../nvidia/README.md)。准备模型时将输出根目录改为 `/data/dummy_models`。
+
+## 历史全重 BF16 配置
+
+以下实测记录对应旧版套件。当前离线测试只使用上面的 14 个单卡和 10 个八卡用例。
 
 - Attention 使用本机实测最快且保持 BF16 精确结果的 `flash_attn2`。
 - RoPE、LayerNorm、RMSNorm 和 modulation 使用兼容的 PyTorch 实现。
@@ -49,7 +52,7 @@
 | FLUX.2-dev 单卡 | DiT block offload |
 | FLUX.2-dev TP8 | Mistral3 文本编码后 offload；TP DiT 和 VAE 常驻 |
 
-## 实测验证
+### 历史实测验证
 
 正式套件 `metax_20260725T072300Z` 已在 MetaX C500 `8 × 64 GiB` 节点完成 `23/23` 个用例，结束时间为 `2026-07-26T12:59:18Z`。表中耗时取各成功 `run.json` 的 `timing.duration_seconds`，是单样本端到端 wall time，包含模型加载、推理、产物保存及运行包装器收尾；它不是纯算子时间，也不是多轮统计中位数。因此这些数字用于确认当前权重和配置能够完整运行，并提供本机速度参考，不应直接解释为稳定吞吐基准。
 
@@ -130,29 +133,26 @@ cd /data/Lightx2v-Platform-Run-Examples
 # 单卡
 bash scripts/metax/infer/single/run_wan21_1_3b_t2v_480p_81f.sh
 
-# 八卡 CFG2×SP4
-bash scripts/metax/infer/dist_8/run_wan21_1_3b_t2v_480p_81f_cfg2_sp4.sh
-
-# 双卡 SP2
-bash scripts/metax/infer/dist_2/run_z_image_turbo_t2i_1664x928_sp2.sh
+# 八卡 SP8
+bash scripts/metax/infer/dist_8/run_wan21_1_3b_t2v_480p_81f_sp8.sh
 ```
 
-入口默认使用 GPU 0、GPU 0–1 或 GPU 0–7。需要映射到其他物理卡时，可在启动前设置数量匹配的 `CUDA_VISIBLE_DEVICES`。
+入口默认使用 GPU 0 或 GPU 0–7。需要映射到其他物理卡时，可在启动前设置数量匹配的 `CUDA_VISIBLE_DEVICES`。
 
 ## 日志和结果
 
-每次运行生成独立 `run_id`，单卡、双卡和八卡分别保存：
+每次运行生成独立 `run_id`，单卡和八卡分别保存。
 
 ```text
-logs/metax/infer/single|dist_2|dist_8/<case_id>/<run_id>/
+logs/metax/infer/single|dist_8/<case_id>/<run_id>/
 ├── run.log
 └── run.json
 
-results/metax/infer/single|dist_2|dist_8/<case_id>/<run_id>/
-└── output.png|mp4
+results/metax/infer/single/hunyuan3d/<run_id>/
+└── output.glb
 ```
 
-成功状态要求 LightX2V 返回码为 0，且产物存在、非空并通过 PNG/MP4 格式与目标规格校验。失败或中断时，已有日志、结构化记录和产物同样保留。
+图像和视频用例默认不保存输出文件。Hunyuan3D 只运行几何阶段，保存并校验 GLB 网格。失败或中断时会保留已有日志和结构化记录。
 
 `run.json` 的 `metrics.dit_step_profile.steps` 保存每一步和每个 rank 的
 `infer_main` 时间；`dit_seconds_per_step` 和首步只会在
@@ -165,7 +165,7 @@ profile 同步、rank 数完整且步数完整时写入。Self-Forcing 的异步
 
 ## 完整套件
 
-只读查看或预演 23 个用例：
+可以只读查看或预演全部 24 个用例。
 
 ```bash
 python scripts/metax/run_infer_suite.py --list
@@ -188,15 +188,14 @@ logs/metax/infer/suites/<suite_id>/
 └── suite.json
 ```
 
-套件结束时会自动聚合所有 MetaX suite，生成与 Ascend 相同结构的最终
-报告：
+套件按所选用例生成本次运行的汇总。
 
 ```text
-logs/metax/infer/suites/final_report.md
-logs/metax/infer/suites/final_report.json
+logs/metax/infer/suites/<suite_id>/second_run_results.md
+logs/metax/infer/suites/<suite_id>/second_run_results.json
 ```
 
-也可以在不运行推理的情况下手工重新生成：
+历史产物报告可手工重新聚合。
 
 ```bash
 python scripts/aggregate_infer_reports.py --platform metax

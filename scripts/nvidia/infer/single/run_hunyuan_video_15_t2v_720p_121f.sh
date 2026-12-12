@@ -1,9 +1,9 @@
 #!/bin/bash
 set -eo pipefail
 
-repo_path=/data/nvme1/wushuo/Lightx2v-Platform-Run-Examples
-lightx2v_path=/data/nvme1/wushuo/LightX2V
-model_path=/data/nvme1/models/HunyuanVideo-1.5
+repo_path=/data/nvme1/wangshankun/x2v_platform_profile/Lightx2v-Platform-Run-Examples
+lightx2v_path=/data/nvme1/wangshankun/x2v_platform_profile/LightX2V
+model_path=/data/nvme1/dummy_models/HunyuanVideo-1.5
 config_path="${repo_path}/configs/nvidia/single/hunyuan_video_15_t2v_720p_121f.json"
 
 case_id=hunyuan_video_15_t2v_720p_121f
@@ -17,7 +17,7 @@ result_ext=mp4
 output_width=1264
 output_height=720
 output_frames=121
-infer_steps=50
+infer_steps=10
 offload_strategy=component:qwen25vl
 reference_script="${lightx2v_path}/scripts/hunyuan_video_15/run_hy15_t2v_720p.sh"
 world_size=1
@@ -30,6 +30,7 @@ source "${repo_path}/scripts/nvidia/nvidia_env.sh"
 
 source "${repo_path}/scripts/lib/infer_runtime.sh"
 source "${lightx2v_path}/scripts/base/base.sh"
+export LIGHTX2V_PROFILE_OPS=1
 export PROFILING_DEBUG_LEVEL="${INFER_PROFILE_LEVEL:-2}"
 
 lightx2v_infer() {

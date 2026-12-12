@@ -1129,6 +1129,45 @@ def validate_mp4(
     return details
 
 
+def validate_glb(path: Path) -> dict[str, Any]:
+    validation = validation_record("glTF 2.0 binary header and mesh JSON")
+    try:
+        with path.open("rb") as stream:
+            magic, version, declared_size = struct.unpack("<4sII", stream.read(12))
+            if magic != b"glTF" or version != 2:
+                raise ValueError("expected a glTF 2.0 binary header")
+            if declared_size != os.fstat(stream.fileno()).st_size:
+                raise ValueError("GLB header length does not match the file size")
+
+            json_size, chunk_type = struct.unpack("<I4s", stream.read(8))
+            if (
+                chunk_type != b"JSON"
+                or not json_size
+                or json_size % 4
+                or json_size > declared_size - stream.tell()
+            ):
+                raise ValueError("invalid GLB JSON chunk")
+            document = json.loads(stream.read(json_size))
+
+            while stream.tell() < declared_size:
+                chunk_size, _ = struct.unpack("<I4s", stream.read(8))
+                if chunk_size % 4 or chunk_size > declared_size - stream.tell():
+                    raise ValueError("invalid GLB chunk length")
+                stream.seek(chunk_size, os.SEEK_CUR)
+
+        meshes = document.get("meshes") if isinstance(document, dict) else None
+        if not isinstance(meshes, list) or not any(
+            isinstance(mesh, dict)
+            and isinstance(mesh.get("primitives"), list)
+            and mesh["primitives"]
+            for mesh in meshes
+        ):
+            raise ValueError("GLB contains no mesh primitives")
+    except (OSError, ValueError, struct.error) as exc:
+        validation["errors"].append(str(exc))
+    return validation
+
+
 def validate_artifact(
     path: Path,
     result_format: str,
@@ -1162,7 +1201,9 @@ def validate_artifact(
         artifact["validation"]["errors"].append("cannot calculate result SHA-256")
         return artifact
 
-    if result_format == "png":
+    if result_format == "glb":
+        validation = validate_glb(path)
+    elif result_format == "png":
         validation = validate_png(path, target.get("width"), target.get("height"))
     elif result_format == "mp4":
         validation = validate_mp4(

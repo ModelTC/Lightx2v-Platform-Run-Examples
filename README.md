@@ -8,7 +8,7 @@
 - T2I、T2V 服务测速脚本及测试数据；
 - 不同平台、模型和配置下的测速结果留档。
 
-当前仓库收录 **昇腾 NPU（Ascend）**、**寒武纪 MLU590** 与 **MetaX C500** 的运行示例。
+当前仓库收录 **NVIDIA CUDA**、**昇腾 NPU（Ascend）**、**寒武纪 MLU590** 与 **MetaX C500** 的运行示例。
 
 ## 目录结构
 
@@ -19,28 +19,27 @@
 │   │   ├── single/          # 单卡配置
 │   │   ├── dist_2/          # 两卡配置
 │   │   └── dist_8/          # 八卡配置
-│   ├── mlu/
-│   │   ├── single/
-│   │   ├── dist_2/
-│   │   └── dist_8/
-│   └── metax/
-│       ├── single/
-│       ├── dist_2/
-│       └── dist_8/
+│   ├── nvidia/              # single/、dist_8/
+│   ├── mlu/                 # single/、dist_8/
+│   └── metax/               # single/、dist_8/
 ├── scripts/
 │   ├── lib/
 │   │   └── infer_runtime.sh     # 推理归档、通用预检、结果校验和进程管理
+│   ├── download_dummy_model.py  # 下载非权重文件并在本地构造 dummy 权重
 │   ├── preflight_infer.py       # 入口、配置、设备及公共输入预检
 │   ├── run_record.py        # 生成并完成结构化 run.json
 │   ├── logging.sh           # 旧脚本兼容日志入口
+│   ├── nvidia/
+│   │   ├── infer/           # CUDA 单卡和八卡离线推理
+│   │   └── prepare_single_dummy_models.sh
 │   ├── mlu/
-│   │   ├── infer/           # MLU 单卡、双卡和八卡离线推理
+│   │   ├── infer/           # MLU 单卡和八卡离线推理
 │   │   ├── run_infer_suite.py
 │   │   ├── run_all_detached.sh
 │   │   ├── resume_detached.sh
 │   │   └── auto_resume_detached.sh
 │   ├── metax/
-│   │   ├── infer/           # C500 单卡、双卡和八卡离线推理
+│   │   ├── infer/           # C500 单卡和八卡离线推理
 │   │   ├── run_infer_suite.py
 │   │   ├── run_all_detached.sh
 │   │   └── resume_detached.sh
@@ -60,11 +59,17 @@
 
 目前仓库包含 Wan2.1、Wan2.1 Self-Forcing、Wan2.2 MoE、HunyuanVideo 1.5、LTX-2.3、FLUX.2-dev、Qwen-Image、LongCat-Image 和 Z-Image-Turbo 等模型示例，覆盖 T2I（文生图）、T2V（文生视频）和 S2V 等任务。
 
-当前单样本单卡正式测速范围是下文列出的 11 个全重 BF16 用例。Wan2.1 1.3B 仅保留官方推荐的 480p；Wan2.2 MoE 和 HunyuanVideo 1.5 分别保留 480p、720p；图像模型只保留 16:9 原生分辨率档。
+## NVIDIA、MetaX 和 MLU 离线性能测试
+
+三个平台各有 14 个单卡和 10 个八卡用例。八卡包括 4 个 SP8、4 个 TP8 和 2 个 CFG2×SP4。所有用例运行 10 步，设置 `LIGHTX2V_PROFILE_OPS=1`，使用 dummy 权重，只评估性能。下文的 Ascend 全重 BF16 基准单独维护。
+
+NVIDIA 使用 `torch_sdpa` 和 `/data/nvme1/dummy_models`。参见 [模型准备、用例列表及 Wan 2.1 八卡依赖](scripts/nvidia/README.md)。沐曦和寒武纪使用同一套模型，准备时将下载器的输出根目录改为 `/data/dummy_models`。Wan 2.1 1.3B 的 SP8 和 TP8 都需要配套 LightX2V 引擎支持 12 个注意力头在 8 张卡上的分配。
+
+沐曦和寒武纪的 Hunyuan3D 只运行 Shape 阶段。部署时把与 NVIDIA 单卡用例相同的 500×500 RGBA `demo.png` 放到两台环境的 `/data/dummy_models/Hunyuan3D-2.1/assets/demo.png`，并使用 `--hunyuan3d-surface` 准备可导出网格的 dummy checkpoint。几何解码和导出需要 `scikit-image` 与 `trimesh`。
 
 ## MetaX C500 离线推理
 
-MetaX 配置覆盖同一组 11 个单卡、1 个双卡和 11 个八卡用例，固定使用 `/data/LightX2V-metax` 与 `/data/models`。当前 64 GiB C500 的算子、offload、MXLink 拓扑、运行命令、分组日志/结果目录及断点恢复说明见 [`scripts/metax/README.md`](scripts/metax/README.md)。
+MetaX 提供 14 个单卡和 10 个八卡离线用例。单卡和八卡使用 `/data/dummy_models` 和 `metax_flash_attn2`。运行说明见 [MetaX 离线推理](scripts/metax/README.md)。
 
 ## MLU590 离线推理
 
@@ -73,16 +78,14 @@ MLU 入口按当前测试机的固定资源编写：
 | 资源 | 固定路径 |
 | --- | --- |
 | Examples 项目 | `/data/Lightx2v-Platform-Run-Examples` |
-| LightX2V 主项目 | `/data/LightX2V-mlu` |
-| 模型权重根目录 | `/data/models` |
+| 单卡和八卡 LightX2V 项目 | `/data/LightX2V` |
+| 单卡和八卡 dummy 模型 | `/data/dummy_models` |
 | MLU 推理配置 | `/data/Lightx2v-Platform-Run-Examples/configs/mlu` |
-| LTX-2.3 S2V 默认音频 | `/data/LightX2V-mlu/assets/inputs/audio/seko_input.mp3` |
+| LTX-2.3 S2V 默认音频 | `/data/LightX2V/assets/inputs/audio/seko_input.mp3` |
 
-配置覆盖与 Ascend 相同的 11 个单卡、1 个双卡和 11 个八卡用例，模型规格、分辨率、帧数、步数、seed 及并行策略与下文两个表一致。MLU 使用本地全重 BF16，不启用量化、蒸馏或缓存；Wan2.1 与 Wan2.2 使用 `mlu_sage_attn`，LTX-2.3 DiT 使用 `torch_sdpa` 且 Gemma 使用 `mlu_flash_attn`，其余模型使用 `mlu_flash_attn`。在当前 MLU 算子版本和 Wan2.2 的真实 480p/720p attention shape 下，Sage 微测比 Flash 分别快约 11.5% 和 11.9%，因此正式配置统一选择 Sage。FLUX.2-dev 的 Mistral3 单独注册 `mlu_flash_attn`，避免原生 MLU SDPA 产生 NaN；在 512-token、32Q/8KV 的实际 GQA 形状下，该实现比稳定的 eager 路径快约 17.8%。
+MLU 提供 14 个单卡和 10 个八卡离线用例。单卡和八卡的 DiT 与 MiniMax H3 的 Qwen3-VL 文本编码使用 `mlu_flash_attn`。运行说明见 [MLU 离线推理](scripts/mlu/README.md)。
 
-入口在加载 LightX2V `base.sh` 后把 `PROFILING_DEBUG_LEVEL` 重置为 `0`，避免逐算子性能统计影响正式推理速度；完整 stdout/stderr、配置和运行元数据仍会归档。
-
-MLU590 每卡为 80 GiB，offload 策略针对当前 `/data/models` 权重优化：
+MLU590 每卡为 80 GiB。下表记录此前使用 `/data/models` 全量权重的 offload 策略：
 
 | 用例 | MLU590 策略 |
 | --- | --- |
@@ -98,23 +101,23 @@ MLU590 每卡为 80 GiB，offload 策略针对当前 `/data/models` 权重优化
 ```bash
 cd /data/Lightx2v-Platform-Run-Examples
 bash scripts/mlu/infer/single/run_wan21_1_3b_t2v_480p_81f.sh
-bash scripts/mlu/infer/dist_8/run_wan21_1_3b_t2v_480p_81f_cfg2_sp4.sh
+bash scripts/mlu/infer/dist_8/run_wan21_1_3b_t2v_480p_81f_sp8.sh
 ```
 
-单独运行入口时，单卡默认使用 MLU 0，双卡默认使用 0、1，八卡默认使用 0–7；可以在启动前显式设置 `MLU_VISIBLE_DEVICES` 映射到其他物理卡。完整 mixed suite 为避免不同卡数组继承同一列表，会固定按 `0`、`0,1`、`0,1,2,3,4,5,6,7` 分配设备。
+单卡默认使用 MLU 0，八卡默认使用 0–7。单独运行时可设置 `MLU_VISIBLE_DEVICES` 映射到其他物理卡。完整套件按卡数设置设备列表。
 
 每个用例的日志和结果按卡数分开保存，失败和中断记录也会保留：
 
 ```text
-logs/mlu/infer/single|dist_2|dist_8/<case_id>/<run_id>/
+logs/mlu/infer/single|dist_8/<case_id>/<run_id>/
 ├── run.log
 └── run.json
 
-results/mlu/infer/single|dist_2|dist_8/<case_id>/<run_id>/
-└── output.png|mp4
+results/mlu/infer/single/hunyuan3d/<run_id>/
+└── output.glb
 ```
 
-顺序执行完整 23 用例并脱离当前终端或 VSCode 会话：
+使用以下命令在后台顺序执行全部 24 个用例。
 
 ```bash
 cd /data/Lightx2v-Platform-Run-Examples

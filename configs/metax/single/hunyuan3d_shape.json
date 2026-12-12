@@ -1,5 +1,5 @@
 {
-    "infer_steps": 50,
+    "infer_steps": 10,
     "guidance_scale": 5.0,
     "enable_rembg": false,
     "enable_pbar": true,
@@ -7,7 +7,8 @@
     "mc_level": 0.0,
     "num_chunks": 8000,
     "octree_resolution": 384,
-    "attn_type": "flash_attn2",
-    "moe_backend": "metax_mctlass_moe",
+    "attn_type": "metax_flash_attn2",
+    "use_fused_qk_rms_norm": false,
+    "moe_backend": "torch_expert_loop",
     "rms_norm_type": "torch"
 }

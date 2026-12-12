@@ -19,6 +19,7 @@ import time
 from collections import namedtuple
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from math import isfinite
 from pathlib import Path
 from typing import Any, Callable
 
@@ -29,7 +30,6 @@ METAX_GPU_LOCK_NAME = "metax_gpu.lock"
 METAX_MCCL_SHM_PATH = Path("/dev/shm")
 MCCL_FILE_OWNER_RE = re.compile(r"^mccl-([0-9a-fA-F]+)-")
 RUN_RECORD_TOOL = REPO_PATH / "scripts" / "run_record.py"
-FINAL_REPORT_TOOL = REPO_PATH / "scripts" / "aggregate_infer_reports.py"
 DEFAULT_STALL_TIMEOUT_SECONDS = 1800
 DEFAULT_GPU_RELEASE_COOLDOWN_SECONDS = 30.0
 WATCHDOG_POLL_INTERVAL_SECONDS = 30.0
@@ -81,28 +81,29 @@ NON_RECOVERABLE_VALIDATION_ONLY_RUNS = {
 # quickly. Cases sharing a model stay adjacent to benefit from the page cache.
 CASES: tuple[tuple[str, str, str], ...] = (
     ("single", "z_image_turbo_t2i_1664x928", "single/run_z_image_turbo_t2i_1664x928.sh"),
-    ("dist_2", "z_image_turbo_t2i_1664x928_sp2", "dist_2/run_z_image_turbo_t2i_1664x928_sp2.sh"),
     ("single", "wan21_1_3b_self_forcing_t2v_480p_81f", "single/run_wan21_1_3b_self_forcing_t2v_480p_81f.sh"),
+    ("single", "wan21_1_3b_self_forcing_t2v_720p_81f", "single/run_wan21_1_3b_self_forcing_t2v_720p_81f.sh"),
     ("single", "wan21_1_3b_t2v_480p_81f", "single/run_wan21_1_3b_t2v_480p_81f.sh"),
-    ("dist_8", "wan21_1_3b_t2v_480p_81f_cfg2_sp4", "dist_8/run_wan21_1_3b_t2v_480p_81f_cfg2_sp4.sh"),
+    ("single", "wan21_1_3b_t2v_720p_81f", "single/run_wan21_1_3b_t2v_720p_81f.sh"),
+    ("dist_8", "wan21_1_3b_t2v_480p_81f_sp8", "dist_8/run_wan21_1_3b_t2v_480p_81f_sp8.sh"),
+    ("dist_8", "wan21_1_3b_t2v_480p_81f_tp8", "dist_8/run_wan21_1_3b_t2v_480p_81f_tp8.sh"),
     ("single", "longcat_image_t2i_1344x768", "single/run_longcat_image_t2i_1344x768.sh"),
     ("dist_8", "longcat_image_t2i_1344x768_cfg2_sp4", "dist_8/run_longcat_image_t2i_1344x768_cfg2_sp4.sh"),
     ("single", "qwen_image_2512_t2i_1664x928", "single/run_qwen_image_2512_t2i_1664x928.sh"),
     ("dist_8", "qwen_image_2512_t2i_1664x928_cfg2_sp4", "dist_8/run_qwen_image_2512_t2i_1664x928_cfg2_sp4.sh"),
     ("single", "flux2_dev_t2i_1344x768", "single/run_flux2_dev_t2i_1344x768.sh"),
+    ("dist_8", "flux2_dev_t2i_1344x768_sp8", "dist_8/run_flux2_dev_t2i_1344x768_sp8.sh"),
     ("dist_8", "flux2_dev_t2i_1344x768_tp8", "dist_8/run_flux2_dev_t2i_1344x768_tp8.sh"),
-    ("single", "wan22_moe_a14b_t2v_480p_81f", "single/run_wan22_moe_a14b_t2v_480p_81f.sh"),
-    ("dist_8", "wan22_moe_a14b_t2v_480p_81f_cfg2_sp4", "dist_8/run_wan22_moe_a14b_t2v_480p_81f_cfg2_sp4.sh"),
-    ("dist_8", "wan22_moe_a14b_t2v_480p_81f_tp8", "dist_8/run_wan22_moe_a14b_t2v_480p_81f_tp8.sh"),
-    ("single", "wan22_moe_a14b_t2v_720p_81f", "single/run_wan22_moe_a14b_t2v_720p_81f.sh"),
-    ("dist_8", "wan22_moe_a14b_t2v_720p_81f_cfg2_sp4", "dist_8/run_wan22_moe_a14b_t2v_720p_81f_cfg2_sp4.sh"),
-    ("dist_8", "wan22_moe_a14b_t2v_720p_81f_tp8", "dist_8/run_wan22_moe_a14b_t2v_720p_81f_tp8.sh"),
+    ("single", "hunyuan3d", "single/run_hunyuan3d.sh"),
     ("single", "hunyuan_video_15_t2v_480p_121f", "single/run_hunyuan_video_15_t2v_480p_121f.sh"),
-    ("dist_8", "hunyuan_video_15_t2v_480p_121f_cfg2_sp4", "dist_8/run_hunyuan_video_15_t2v_480p_121f_cfg2_sp4.sh"),
     ("single", "hunyuan_video_15_t2v_720p_121f", "single/run_hunyuan_video_15_t2v_720p_121f.sh"),
-    ("dist_8", "hunyuan_video_15_t2v_720p_121f_cfg2_sp4", "dist_8/run_hunyuan_video_15_t2v_720p_121f_cfg2_sp4.sh"),
-    ("single", "ltx2_3_22b_dev_s2v_768x512_241f", "single/run_ltx2_3_22b_dev_s2v_768x512_241f.sh"),
-    ("dist_8", "ltx2_3_22b_dev_s2v_768x512_241f_sp8", "dist_8/run_ltx2_3_22b_dev_s2v_768x512_241f_sp8.sh"),
+    ("single", "ltx2_3_22b_dev_s2v_768x512_81f", "single/run_ltx2_3_22b_dev_s2v_768x512_81f.sh"),
+    ("single", "minimax_h3_t2v_480p_15s", "single/run_minimax_h3_t2v_480p_15s.sh"),
+    ("single", "minimax_h3_t2v_720p_15s", "single/run_minimax_h3_t2v_720p_15s.sh"),
+    ("dist_8", "minimax_h3_t2v_480p_15s_sp8", "dist_8/run_minimax_h3_t2v_480p_15s_sp8.sh"),
+    ("dist_8", "minimax_h3_t2v_480p_15s_tp8", "dist_8/run_minimax_h3_t2v_480p_15s_tp8.sh"),
+    ("dist_8", "minimax_h3_t2v_720p_15s_sp8", "dist_8/run_minimax_h3_t2v_720p_15s_sp8.sh"),
+    ("dist_8", "minimax_h3_t2v_720p_15s_tp8", "dist_8/run_minimax_h3_t2v_720p_15s_tp8.sh"),
 )
 
 ACTIVE_PROCESS: subprocess.Popen[bytes] | None = None
@@ -174,28 +175,6 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def generate_final_report() -> dict[str, Any]:
-    result = subprocess.run(
-        [sys.executable, str(FINAL_REPORT_TOOL), "--platform", "metax"],
-        cwd=REPO_PATH,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if result.stdout.strip():
-        print(f"[Suite] {result.stdout.strip()}", flush=True)
-    if result.stderr.strip():
-        print(f"[Suite] report stderr: {result.stderr.strip()}", flush=True)
-    return {
-        "status": "succeeded" if result.returncode == 0 else "failed",
-        "exit_code": result.returncode,
-        "generated_at_utc": utc_now(),
-        "markdown": str(SUITE_ROOT / "final_report.md"),
-        "json": str(SUITE_ROOT / "final_report.json"),
-        "error": result.stderr.strip() if result.returncode else "",
-    }
-
-
 def generate_benchmark_summary(state: dict[str, Any], suite_dir: Path) -> dict[str, str]:
     """Write a compact summary using only the final requested repetition."""
     repetitions = int(state.get("repetitions", 1))
@@ -242,12 +221,20 @@ def generate_benchmark_summary(state: dict[str, Any], suite_dir: Path) -> dict[s
             }
         )
 
+    passed = sum(row["status"] == "success" for row in rows)
+    failed = sum(row["status"] == "failed" for row in rows)
     payload = {
         "suite_id": state["suite_id"],
         "repetition_used": repetitions,
+        "summary": {
+            "expected_cases": len(rows),
+            "passed": passed,
+            "failed": failed,
+            "incomplete": len(rows) - passed - failed,
+        },
         "metric_definitions": {
             "steady_dit_seconds_per_step": "median synchronized DiT step cost after excluding the first step; distributed steps use the slowest rank",
-            "pipeline_cost_seconds": "LightX2V RUN pipeline profile cost with output-file saving disabled",
+            "pipeline_cost_seconds": "LightX2V RUN pipeline profile cost; Hunyuan3D includes mesh export",
         },
         "cases": rows,
     }
@@ -255,9 +242,11 @@ def generate_benchmark_summary(state: dict[str, Any], suite_dir: Path) -> dict[s
     markdown_path = suite_dir / "second_run_results.md"
     atomic_write_json(json_path, payload)
     lines = [
-        f"# MetaX no-save benchmark: {state['suite_id']}",
+        f"# MetaX benchmark: {state['suite_id']}",
         "",
-        f"Only repetition {repetitions} is authoritative.",
+        f"Repetition {repetitions}: {passed}/{len(rows)} passed, {failed} failed.",
+        "",
+        "Asynchronous Self-Forcing steps have no synchronized DiT latency.",
         "",
         "| Group | Case | Parallel | Status | Steady DiT (s/step) | Pipeline cost (s) | Run log |",
         "|---|---|---|---|---:|---:|---|",
@@ -785,27 +774,46 @@ def validate_successful_case(
         return False, f"run record is invalid: {exc}"
     if record.get("status") != "succeeded":
         return False, f"run record status is {record.get('status')!r}"
-    if record.get("run_id") != attempt.get("run_id"):
+    run_id = attempt.get("run_id")
+    if not isinstance(run_id, str) or not run_id or record.get("run_id") != run_id:
         return False, "run id does not match the latest attempt"
+    case_id = case.get("case_id")
     benchmark = record.get("benchmark")
-    if not isinstance(benchmark, dict) or benchmark.get("case_id") != case.get("case_id"):
+    if not isinstance(case_id, str) or not isinstance(benchmark, dict) or benchmark.get("case_id") != case_id:
         return False, "case id does not match the run record"
     artifact = record.get("artifact")
     if not isinstance(artifact, dict) or artifact.get("valid") is not True:
         return False, "artifact was not recorded as valid"
+    is_shape = case_id == "hunyuan3d"
+    if is_shape and (
+        benchmark.get("task") != "i23d"
+        or artifact.get("enabled") is False
+        or artifact.get("format") != "glb"
+    ):
+        return False, "Hunyuan3D requires a saved GLB shape artifact"
     validation = artifact.get("validation")
-    if artifact.get("enabled") is False:
+    output_disabled = artifact.get("enabled") is False
+    metrics = record.get("metrics")
+    if require_dit_profile and (output_disabled or is_shape):
+        profile = metrics.get("profile_seconds") if isinstance(metrics, dict) else None
+        pipeline = profile.get("pipeline") if isinstance(profile, dict) else None
+        if not isinstance(pipeline, (int, float)) or isinstance(pipeline, bool) or not isfinite(pipeline) or pipeline <= 0:
+            return False, "run record has no positive pipeline cost"
+    if output_disabled:
         if not isinstance(validation, dict) or validation.get("checked") is not False:
             return False, "disabled artifact record is malformed"
         if not require_dit_profile:
             return True, "ok"
-        metrics = record.get("metrics")
-        profile = metrics.get("profile_seconds") if isinstance(metrics, dict) else None
-        pipeline = profile.get("pipeline") if isinstance(profile, dict) else None
         steady_dit = metrics.get("dit_steady_state_seconds") if isinstance(metrics, dict) else None
         dit_step_profile = metrics.get("dit_step_profile") if isinstance(metrics, dict) else None
-        if not isinstance(pipeline, (int, float)) or isinstance(pipeline, bool) or pipeline <= 0:
-            return False, "run record has no positive pipeline cost"
+        if (
+            case_id.startswith("wan21_1_3b_self_forcing_")
+            and isinstance(dit_step_profile, dict)
+            and dit_step_profile.get("complete") is True
+            and dit_step_profile.get("synchronized") is False
+            and dit_step_profile.get("authoritative") is False
+        ):
+            return True, "ok (asynchronous DiT steps)"
         if not isinstance(steady_dit, (int, float)) or isinstance(steady_dit, bool) or steady_dit <= 0:
             return False, "run record has no positive steady-state DiT metric"
         if not isinstance(dit_step_profile, dict) or dit_step_profile.get("authoritative") is not True:
@@ -847,10 +855,16 @@ def validate_successful_case(
             return False, "artifact SHA-256 does not match the run record"
     except OSError as exc:
         return False, f"artifact cannot be read: {exc}"
+    if is_shape:
+        try:
+            shape = load_run_record_module().validate_artifact(artifact_path, "glb", {})
+        except (OSError, RuntimeError, ValueError) as exc:
+            return False, f"GLB shape cannot be revalidated: {exc}"
+        if shape.get("valid") is not True:
+            return False, "GLB shape failed revalidation"
     if not require_dit_profile:
         return True, "ok"
 
-    metrics = record.get("metrics")
     if not isinstance(metrics, dict):
         return False, "run record metrics are not an object"
     dit_seconds_per_step = metrics.get("dit_seconds_per_step")
@@ -1737,7 +1751,6 @@ def run_locked_suite(
         env["MASTER_PORT"] = str(29600 + int(case["index"]))
         env["CUDA_VISIBLE_DEVICES"] = {
             "single": "0",
-            "dist_2": "0,1",
             "dist_8": "0,1,2,3,4,5,6,7",
         }[group]
         env.pop("MLU_VISIBLE_DEVICES", None)
@@ -1905,11 +1918,16 @@ def run_locked_suite(
         state["status"] = "incomplete"
     state["finished_at_utc"] = utc_now()
     state["benchmark_summary"] = generate_benchmark_summary(state, suite_dir)
-    atomic_write_json(state_path, state)
     state["final_report"] = (
-        {"status": "skipped", "reason": "no-save benchmark"}
+        {"status": "skipped", "reason": "requested by --skip-final-report"}
         if args.skip_final_report
-        else generate_final_report()
+        else {
+            "status": "succeeded",
+            "exit_code": 0,
+            "generated_at_utc": utc_now(),
+            **state["benchmark_summary"],
+            "error": "",
+        }
     )
     atomic_write_json(state_path, state)
 

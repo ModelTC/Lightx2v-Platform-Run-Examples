@@ -1,9 +1,9 @@
 #!/bin/bash
 set -eo pipefail
 
-repo_path=/data/nvme1/wushuo/Lightx2v-Platform-Run-Examples
-lightx2v_path=/data/nvme1/wushuo/LightX2V
-model_path=/data/nvme1/models/Qwen/Qwen-Image-2512
+repo_path=/data/nvme1/wangshankun/x2v_platform_profile/Lightx2v-Platform-Run-Examples
+lightx2v_path=/data/nvme1/wangshankun/x2v_platform_profile/LightX2V
+model_path=/data/nvme1/dummy_models/Qwen-Image-2512
 config_path="${repo_path}/configs/nvidia/single/qwen_image_2512_t2i_1664x928.json"
 
 case_id=qwen_image_2512_t2i_1664x928
@@ -17,7 +17,7 @@ result_ext=png
 output_width=1664
 output_height=928
 output_frames=1
-infer_steps=50
+infer_steps=10
 offload_strategy=model+component:qwen25vl
 reference_script="${lightx2v_path}/scripts/qwen_image/qwen_image_t2i_2512.sh"
 world_size=1
@@ -30,6 +30,7 @@ source "${repo_path}/scripts/nvidia/nvidia_env.sh"
 
 source "${repo_path}/scripts/lib/infer_runtime.sh"
 source "${lightx2v_path}/scripts/base/base.sh"
+export LIGHTX2V_PROFILE_OPS=1
 export PROFILING_DEBUG_LEVEL="${INFER_PROFILE_LEVEL:-2}"
 
 lightx2v_infer() {
@@ -42,7 +43,7 @@ lightx2v_infer() {
         --negative_prompt "${negative_prompt}" \
         --seed "${seed}" \
         --aspect_ratio "16:9" \
-        --target_shape "${output_height}" "${output_width}" \
+        --size "${output_height}" "${output_width}" \
         --return_result_tensor
 }
 

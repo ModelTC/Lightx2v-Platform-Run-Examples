@@ -1,7 +1,9 @@
 {
-    "infer_steps": 50,
-    "aspect_ratio": "16:9",
-    "attn_type": "flash_attn2",
+    "infer_steps": 10,
+    "request_defaults": {
+        "aspect_ratio": "16:9"
+    },
+    "attn_type": "torch_sdpa",
     "enable_cfg": true,
     "sample_guide_scale": 4.0,
     "enable_cfg_renorm": true,

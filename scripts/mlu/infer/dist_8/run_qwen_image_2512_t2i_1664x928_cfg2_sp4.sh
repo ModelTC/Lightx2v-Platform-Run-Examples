@@ -3,7 +3,7 @@ set -eo pipefail
 
 repo_path=/data/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/LightX2V
-model_path=/data/models/Qwen-Image-2512
+model_path=/data/dummy_models/Qwen-Image-2512
 config_path="${repo_path}/configs/mlu/dist_8/qwen_image_2512_t2i_1664x928_cfg2_sp4.json"
 
 case_id=qwen_image_2512_t2i_1664x928_cfg2_sp4
@@ -17,9 +17,9 @@ result_ext=png
 output_width=1664
 output_height=928
 output_frames=1
-infer_steps=50
+infer_steps=10
 offload_strategy=none
-reference_script="${lightx2v_path}/scripts/platforms/mlu/qwen_image_t2i_2512.sh"
+reference_script="${lightx2v_path}/scripts/platforms/mlu/qwen_image_t2i_2512_dist.sh"
 world_size=8
 parallel_strategy=cfg2_sp4
 save_output=0
@@ -27,12 +27,12 @@ save_output=0
 run_group=dist_8
 export MLU_VISIBLE_DEVICES="${MLU_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}"
 source "${repo_path}/scripts/mlu/mlu_env.sh"
-export MASTER_ADDR=127.0.0.1
+export MASTER_ADDR="${MASTER_ADDR:-127.0.0.1}"
 export MASTER_PORT="${MASTER_PORT:-29500}"
-export OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}"
 
 source "${repo_path}/scripts/lib/infer_runtime.sh"
 source "${lightx2v_path}/scripts/base/base.sh"
+export LIGHTX2V_PROFILE_OPS=1
 export PROFILING_DEBUG_LEVEL="${INFER_PROFILE_LEVEL:-2}"
 
 lightx2v_infer() {
@@ -49,7 +49,7 @@ lightx2v_infer() {
         --negative_prompt "${negative_prompt}" \
         --seed "${seed}" \
         --aspect_ratio "16:9" \
-        --target_shape "${output_height}" "${output_width}" \
+        --size "${output_height}" "${output_width}" \
         --return_result_tensor
 }
 
