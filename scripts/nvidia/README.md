@@ -1,5 +1,22 @@
 # NVIDIA CUDA 离线推理
 
+## H100 算力基准与 MFU
+
+本项目统一按 **NVIDIA H100 80GB HBM3 单卡 990 TOPS** 计算 Pipeline MFU。八卡合计 **7,920 TOPS**。1 TOPS 表示每秒执行 10¹² 次运算。后续 H100 测试沿用此基准。
+
+| 执行方式 | 参与卡数 N | 理论算力 | Pipeline MFU |
+| --- | ---: | ---: | --- |
+| `single` | 1 | 990 TOPS | 整机实测 TOPS ÷ 990 |
+| `dist_8`（SP8、TP8、CFG2×SP4） | 8 | 7,920 TOPS | 整机实测 TOPS ÷ 7,920 |
+
+1. 在同一次运行的 `run.log` 中读取各 rank 的 `[Pipeline] ops=`，每个 rank 计一次，求和得到总运算量 `O`。汇总前确认记录数与卡数一致。
+2. 从 `run.json` 读取 `metrics.profile_seconds.pipeline` 作为耗时 `t`（秒）。多卡使用最慢 rank 的 `RUN pipeline` 耗时。Hunyuan3D 从 `run.log` 直接读取该字段。
+3. 整机实测 TOPS = `O / (t × 10¹²)`，平均每卡 TOPS = `整机实测 TOPS / N`。**MFU = 平均每卡 TOPS / 990 × 100%**。用原始数值计算，最后再四舍五入。
+
+例如，MiniMax H3 720p TP8 的 8 个 rank 合计 212,729,208,198,275,072 次运算，Pipeline 耗时 104.903443 秒。整机吞吐为 2,027.86 TOPS，平均每卡 253.48 TOPS，MFU 为 **25.60%**。
+
+该指标按 LightX2V 计数器覆盖的 Pipeline 运算量计算，包含实际执行的注意力头补齐等开销。单步耗时单独统计，使用各步最慢 rank 的 `infer_main` 耗时求平均。遇到 `non-sync` 日志时，使用 CUDA Event 补测 GPU 耗时。
+
 ## Dummy 模型
 
 单卡和八卡测试脚本均使用 `/data/nvme1/dummy_models` 下的模型目录。准备脚本会下载模型仓库中的配置、tokenizer、索引及其它资源，保留原有相对路径，再在各 checkpoint 的原文件名下生成用于性能测试的 dummy 文件。
