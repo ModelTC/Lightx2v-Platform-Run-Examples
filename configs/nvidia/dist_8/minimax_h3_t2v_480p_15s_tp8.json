@@ -1,5 +1,5 @@
 {
-    "infer_steps": 10,
+    "infer_steps": 29,
     "fps": 24,
     "enable_cfg": false,
     "cpu_offload": true,

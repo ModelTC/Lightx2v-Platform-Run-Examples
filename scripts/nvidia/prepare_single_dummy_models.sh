@@ -10,8 +10,14 @@ download_dummy() {
 
 download_dummy Wan-AI/Wan2.1-T2V-1.3B "${model_root}/Wan2.1-T2V-1.3B" \
     --metadata-only diffusion_pytorch_model.safetensors
+download_dummy Wan-AI/Wan2.2-T2V-A14B "${model_root}/Wan2.2-T2V-A14B"
+download_dummy gdhe17/Self-Forcing "${model_root}/Self-Forcing" \
+    --skip-weight 'checkpoints/ode_init.pt' --skip-weight 'checkpoints/self_forcing_10s.pt' \
+    --skip-weight 'checkpoints/self_forcing_gan.pt' --skip-weight 'checkpoints/self_forcing_sid*.pt'
 download_dummy MiniMaxAI/MiniMax-H3 "${model_root}/MiniMax-H3" \
     --skip-weight 'FL2VA/*' --skip-weight 'Ref2VA/*' --skip-weight 'transformer_ref/*'
+download_dummy lightx2v/Minimax-h3-Turbo "${model_root}/lightx2v/Minimax-h3-Turbo"
+download_dummy Tongyi-MAI/Z-Image "${model_root}/Z-Image"
 download_dummy Tongyi-MAI/Z-Image-Turbo "${model_root}/Z-Image-Turbo"
 download_dummy Qwen/Qwen-Image-2512 "${model_root}/Qwen-Image-2512"
 download_dummy meituan-longcat/LongCat-Image "${model_root}/LongCat-Image"

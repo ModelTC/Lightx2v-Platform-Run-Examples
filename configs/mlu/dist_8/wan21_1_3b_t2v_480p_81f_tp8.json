@@ -1,9 +1,5 @@
 {
-    "infer_steps": 10,
-    "dummy_model": true,
-    "dit_original_ckpt": "/data/dummy_models/Wan2.1-T2V-1.3B/diffusion_pytorch_model.safetensors",
-    "t5_original_ckpt": "",
-    "vae_path": "",
+    "infer_steps": 50,
     "text_len": 512,
     "request_defaults": {
         "num_frames": 81,
@@ -26,6 +22,7 @@
     "use_compile": false,
     "parallel": {
         "tensor_p_size": 8,
+        "tp_load_mode": "local",
         "wan_uneven_attention_heads": true
     }
 }

@@ -1,5 +1,5 @@
 {
-    "infer_steps": 10,
+    "infer_steps": 50,
     "transformer_model_name": "720p_t2v",
     "fps": 24,
     "request_defaults": {

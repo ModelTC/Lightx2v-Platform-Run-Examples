@@ -3,7 +3,7 @@ set -eo pipefail
 
 repo_path=/data/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/LightX2V
-model_path=/data/dummy_models/MiniMax-H3
+model_path=/data/nvme1/models/MiniMaxAI/MiniMax-H3
 config_path="${repo_path}/configs/metax/dist_8/minimax_h3_t2v_480p_15s_tp8.json"
 
 case_id=minimax_h3_t2v_480p_15s_tp8
@@ -17,12 +17,12 @@ result_ext=mp4
 output_width=832
 output_height=480
 output_frames=362
-infer_steps=10
+infer_steps=29
 offload_strategy=block+component:text_encoder+vae
 reference_script="${lightx2v_path}/scripts/minimax_h3/run_minimax_h3_t2av_parallel.sh"
 world_size=8
 parallel_strategy=tp8
-save_output=0
+save_output=1
 
 run_group=dist_8
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}"
@@ -49,7 +49,8 @@ lightx2v_infer() {
         --model_path "${model_path}" \
         --config_json "${config_path}" \
         --prompt "${prompt}" \
-        --seed "${seed}"
+        --seed "${seed}" \
+        --save_result_path "${result_path}"
 }
 
 run_infer lightx2v_infer

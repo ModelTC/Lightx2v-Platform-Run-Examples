@@ -2,12 +2,12 @@
     "model_cls": "flux2",
     "model_variant": "dev",
     "task": "t2i",
-    "infer_steps": 10,
+    "infer_steps": 50,
     "request_defaults": {
         "aspect_ratio": "16:9"
     },
     "sample_guide_scale": 4.0,
-    "vae_scale_factor": 16,
+    "vae_scale_factor": 8,
     "feature_caching": "None",
     "enable_cfg": false,
     "patch_size": 2,

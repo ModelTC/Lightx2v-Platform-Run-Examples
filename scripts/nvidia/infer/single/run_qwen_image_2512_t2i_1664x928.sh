@@ -3,7 +3,7 @@ set -eo pipefail
 
 repo_path=/data/nvme1/wangshankun/x2v_platform_profile/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/nvme1/wangshankun/x2v_platform_profile/LightX2V
-model_path=/data/nvme1/dummy_models/Qwen-Image-2512
+model_path=/data/nvme1/models/Qwen-Image-2512
 config_path="${repo_path}/configs/nvidia/single/qwen_image_2512_t2i_1664x928.json"
 
 case_id=qwen_image_2512_t2i_1664x928
@@ -17,12 +17,12 @@ result_ext=png
 output_width=1664
 output_height=928
 output_frames=1
-infer_steps=10
+infer_steps=50
 offload_strategy=model+component:qwen25vl
 reference_script="${lightx2v_path}/scripts/qwen_image/qwen_image_t2i_2512.sh"
 world_size=1
 parallel_strategy=single
-save_output=0
+save_output=1
 
 run_group=single
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
@@ -44,7 +44,7 @@ lightx2v_infer() {
         --seed "${seed}" \
         --aspect_ratio "16:9" \
         --size "${output_height}" "${output_width}" \
-        --return_result_tensor
+        --save_result_path "${result_path}"
 }
 
 run_infer lightx2v_infer

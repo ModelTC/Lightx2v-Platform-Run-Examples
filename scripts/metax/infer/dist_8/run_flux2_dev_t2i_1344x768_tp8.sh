@@ -3,7 +3,7 @@ set -eo pipefail
 
 repo_path=/data/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/LightX2V
-model_path=/data/dummy_models/FLUX.2-dev
+model_path=/data/nvme1/models/FLUX.2-dev
 config_path="${repo_path}/configs/metax/dist_8/flux2_dev_t2i_1344x768_tp8.json"
 
 case_id=flux2_dev_t2i_1344x768_tp8
@@ -17,12 +17,12 @@ result_ext=png
 output_width=1344
 output_height=768
 output_frames=1
-infer_steps=10
+infer_steps=50
 offload_strategy=component:mistral3+vae
 reference_script="${lightx2v_path}/scripts/flux2/infer_flux2_dev_offload.sh"
 world_size=8
 parallel_strategy=tp8
-save_output=0
+save_output=1
 
 run_group=dist_8
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}"
@@ -49,7 +49,7 @@ lightx2v_infer() {
         --seed "${seed}" \
         --aspect_ratio "16:9" \
         --size "${output_height}" "${output_width}" \
-        --return_result_tensor
+        --save_result_path "${result_path}"
 }
 
 run_infer lightx2v_infer

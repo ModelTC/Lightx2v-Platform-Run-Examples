@@ -3,26 +3,26 @@ set -eo pipefail
 
 repo_path=/data/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/LightX2V
-model_path=/data/dummy_models/LongCat-Image
-config_path="${repo_path}/configs/metax/dist_8/longcat_image_t2i_1344x768_cfg2_sp4.json"
+model_path=/data/nvme1/models/Z-Image
+config_path="${repo_path}/configs/metax/dist_8/z_image_t2i_1664x928_cfg2_sp4.json"
 
-case_id=longcat_image_t2i_1344x768_cfg2_sp4
-model_id=LongCat-Image
-model_cls=longcat_image
+case_id=z_image_t2i_1664x928_cfg2_sp4
+model_id=Z-Image
+model_cls=z_image
 task=t2i
-prompt="一只小猫躺在沙发上"
-negative_prompt=""
+prompt='Young Chinese woman in red Hanfu, intricate embroidery. Impeccable makeup, red floral forehead pattern. Elaborate high bun, golden phoenix headdress, red flowers, beads. Holds round folding fan with lady, trees, bird. Neon lightning-bolt lamp (⚡️), bright yellow glow, above extended left palm. Soft-lit outdoor night background, silhouetted tiered pagoda (西安大雁塔), blurred colorful distant lights.'
+negative_prompt=" "
 seed=42
 result_ext=png
-output_width=1344
-output_height=768
+output_width=1664
+output_height=928
 output_frames=1
-infer_steps=10
+infer_steps=50
 offload_strategy=none
-reference_script="${lightx2v_path}/scripts/longcat/longcat_image_t2i.sh"
+reference_script="${lightx2v_path}/lightx2v/models/runners/z_image/z_image_runner.py"
 world_size=8
 parallel_strategy=cfg2_sp4
-save_output=0
+save_output=1
 
 run_group=dist_8
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3,4,5,6,7}"
@@ -40,7 +40,7 @@ lightx2v_infer() {
         --nproc_per_node="${world_size}" \
         --master_addr="${MASTER_ADDR}" \
         --master_port="${MASTER_PORT}" \
-        "${repo_path}/scripts/metax/longcat_profiled_infer.py" \
+        -m lightx2v.infer \
         --model_cls "${model_cls}" \
         --task "${task}" \
         --model_path "${model_path}" \
@@ -50,7 +50,7 @@ lightx2v_infer() {
         --seed "${seed}" \
         --aspect_ratio "16:9" \
         --size "${output_height}" "${output_width}" \
-        --return_result_tensor
+        --save_result_path "${result_path}"
 }
 
 run_infer lightx2v_infer

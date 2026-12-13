@@ -1,5 +1,5 @@
 {
-    "infer_steps": 10,
+    "infer_steps": 50,
     "guidance_scale": 5.0,
     "enable_rembg": true,
     "enable_pbar": true,

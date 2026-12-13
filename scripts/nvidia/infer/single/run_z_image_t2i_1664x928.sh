@@ -3,11 +3,11 @@ set -eo pipefail
 
 repo_path=/data/nvme1/wangshankun/x2v_platform_profile/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/nvme1/wangshankun/x2v_platform_profile/LightX2V
-model_path=/data/nvme1/dummy_models/Z-Image-Turbo
-config_path="${repo_path}/configs/nvidia/single/z_image_turbo_t2i_1664x928.json"
+model_path=/data/nvme1/models/Z-Image
+config_path="${repo_path}/configs/nvidia/single/z_image_t2i_1664x928.json"
 
-case_id=z_image_turbo_t2i_1664x928
-model_id=Z-Image-Turbo
+case_id=z_image_t2i_1664x928
+model_id=Z-Image
 model_cls=z_image
 task=t2i
 prompt='Young Chinese woman in red Hanfu, intricate embroidery. Impeccable makeup, red floral forehead pattern. Elaborate high bun, golden phoenix headdress, red flowers, beads. Holds round folding fan with lady, trees, bird. Neon lightning-bolt lamp (⚡️), bright yellow glow, above extended left palm. Soft-lit outdoor night background, silhouetted tiered pagoda (西安大雁塔), blurred colorful distant lights.'
@@ -17,12 +17,12 @@ result_ext=png
 output_width=1664
 output_height=928
 output_frames=1
-infer_steps=10
+infer_steps=50
 offload_strategy=none
-reference_script="${lightx2v_path}/scripts/z_image/z_image_turbo_t2i.sh"
+reference_script="${lightx2v_path}/lightx2v/models/runners/z_image/z_image_runner.py"
 world_size=1
 parallel_strategy=single
-save_output=0
+save_output=1
 
 run_group=single
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
@@ -44,7 +44,7 @@ lightx2v_infer() {
         --seed "${seed}" \
         --aspect_ratio "16:9" \
         --size "${output_height}" "${output_width}" \
-        --return_result_tensor
+        --save_result_path "${result_path}"
 }
 
 run_infer lightx2v_infer

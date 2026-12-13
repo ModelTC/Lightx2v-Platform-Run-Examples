@@ -1,6 +1,6 @@
 # Cambricon MLU590 离线推理
 
-MLU 提供 14 个单卡和 10 个八卡用例。单卡和八卡使用 `/data/LightX2V`、`/data/dummy_models` 和 `mlu_flash_attn`，运行 10 步并设置 `LIGHTX2V_PROFILE_OPS=1`。模型准备、用例规格及 Wan 2.1 八卡引擎依赖见 [NVIDIA 性能用例](../nvidia/README.md)。准备模型时将输出根目录改为 `/data/dummy_models`。
+MLU 提供 14 个单卡和 10 个八卡用例。单卡和八卡使用 `/data/LightX2V`、`/data/nvme1/models` 和 `mlu_flash_attn`，按模型设置采样步数并启用 `LIGHTX2V_PROFILE_OPS=1`。模型准备、用例规格及 Wan 2.1 八卡引擎依赖见 [NVIDIA 性能用例](../nvidia/README.md)。
 
 - 正式入口默认使用 `PROFILING_DEBUG_LEVEL=2`。
 - `run.log` 保存 Level1 单步和 Level2 全流程 profile。

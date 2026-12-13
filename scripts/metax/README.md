@@ -12,12 +12,12 @@
 | --- | --- |
 | Examples 项目 | `/data/Lightx2v-Platform-Run-Examples` |
 | 单卡和八卡 LightX2V 项目 | `/data/LightX2V` |
-| 单卡和八卡 dummy 模型 | `/data/dummy_models` |
+| 单卡和八卡 真实模型 | `/data/nvme1/models` |
 | MetaX 配置 | `/data/Lightx2v-Platform-Run-Examples/configs/metax` |
 
 ## 性能配置
 
-单卡和八卡规格来自同一套性能矩阵。DiT 与 MiniMax H3 的 Qwen3-VL 文本编码使用 `metax_flash_attn2`。入口运行 10 步并设置 `LIGHTX2V_PROFILE_OPS=1`。模型准备、用例规格及 Wan 2.1 八卡引擎依赖见 [NVIDIA 性能用例](../nvidia/README.md)。准备模型时将输出根目录改为 `/data/dummy_models`。
+单卡和八卡规格来自同一套性能矩阵。DiT 与 MiniMax H3 的 Qwen3-VL 文本编码使用 `metax_flash_attn2`。入口按模型设置采样步数并启用 `LIGHTX2V_PROFILE_OPS=1`。模型准备、用例规格及 Wan 2.1 八卡引擎依赖见 [NVIDIA 性能用例](../nvidia/README.md)。
 
 ## 历史全重 BF16 配置
 
@@ -152,7 +152,7 @@ results/metax/infer/single/hunyuan3d/<run_id>/
 └── output.glb
 ```
 
-图像和视频用例默认不保存输出文件。Hunyuan3D 只运行几何阶段，保存并校验 GLB 网格。失败或中断时会保留已有日志和结构化记录。
+图像和视频用例默认保存输出文件。Hunyuan3D 只运行几何阶段，保存并校验 GLB 网格。失败或中断时会保留已有日志和结构化记录。
 
 `run.json` 的 `metrics.dit_step_profile.steps` 保存每一步和每个 rank 的
 `infer_main` 时间；`dit_seconds_per_step` 和首步只会在

@@ -1,5 +1,5 @@
 {
-    "infer_steps": 10,
+    "infer_steps": 50,
     "request_defaults": {
         "aspect_ratio": "16:9"
     },

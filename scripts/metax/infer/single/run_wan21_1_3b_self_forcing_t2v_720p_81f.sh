@@ -3,7 +3,7 @@ set -eo pipefail
 
 repo_path=/data/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/LightX2V
-model_path=/data/dummy_models/Wan2.1-T2V-1.3B
+model_path=/data/nvme1/models/Wan2.1-T2V-1.3B
 config_path="${repo_path}/configs/metax/single/wan21_1_3b_self_forcing_t2v_720p_81f.json"
 
 case_id=wan21_1_3b_self_forcing_t2v_720p_81f
@@ -17,12 +17,12 @@ result_ext=mp4
 output_width=1280
 output_height=720
 output_frames=81
-infer_steps=10
+infer_steps=4
 offload_strategy=none
 reference_script="${lightx2v_path}/scripts/self_forcing/run_wan_t2v_sf.sh"
 world_size=1
 parallel_strategy=single
-save_output=0
+save_output=1
 
 run_group=single
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
@@ -41,7 +41,8 @@ lightx2v_infer() {
         --config_json "${config_path}" \
         --prompt "${prompt}" \
         --negative_prompt "${negative_prompt}" \
-        --seed "${seed}"
+        --seed "${seed}" \
+        --save_result_path "${result_path}"
 }
 
 run_infer lightx2v_infer

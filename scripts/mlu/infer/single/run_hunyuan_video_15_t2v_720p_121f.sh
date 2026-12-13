@@ -3,7 +3,7 @@ set -eo pipefail
 
 repo_path=/data/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/LightX2V
-model_path=/data/dummy_models/HunyuanVideo-1.5
+model_path=/data/nvme1/models/HunyuanVideo-1.5
 config_path="${repo_path}/configs/mlu/single/hunyuan_video_15_t2v_720p_121f.json"
 
 case_id=hunyuan_video_15_t2v_720p_121f
@@ -17,12 +17,12 @@ result_ext=mp4
 output_width=1264
 output_height=720
 output_frames=121
-infer_steps=10
+infer_steps=50
 offload_strategy=none
 reference_script="${lightx2v_path}/scripts/hunyuan_video_15/run_hy15_t2v_720p.sh"
 world_size=1
 parallel_strategy=single
-save_output=0
+save_output=1
 
 run_group=single
 export MLU_VISIBLE_DEVICES="${MLU_VISIBLE_DEVICES:-0}"
@@ -41,7 +41,8 @@ lightx2v_infer() {
         --config_json "${config_path}" \
         --prompt "${prompt}" \
         --negative_prompt "${negative_prompt}" \
-        --seed "${seed}"
+        --seed "${seed}" \
+        --save_result_path "${result_path}"
 }
 
 run_infer lightx2v_infer

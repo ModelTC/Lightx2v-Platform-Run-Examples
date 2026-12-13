@@ -27,7 +27,7 @@ import run_record as run_record_tools  # noqa: E402
 # Cheap cases go first so environment and distributed setup failures surface
 # quickly. Cases sharing a model stay adjacent to benefit from the page cache.
 CASES: tuple[tuple[str, str, str], ...] = (
-    ("single", "z_image_turbo_t2i_1664x928", "single/run_z_image_turbo_t2i_1664x928.sh"),
+    ("single", "z_image_t2i_1664x928", "single/run_z_image_t2i_1664x928.sh"),
     ("single", "wan21_1_3b_self_forcing_t2v_480p_81f", "single/run_wan21_1_3b_self_forcing_t2v_480p_81f.sh"),
     ("single", "wan21_1_3b_self_forcing_t2v_720p_81f", "single/run_wan21_1_3b_self_forcing_t2v_720p_81f.sh"),
     ("single", "wan21_1_3b_t2v_480p_81f", "single/run_wan21_1_3b_t2v_480p_81f.sh"),
@@ -35,7 +35,7 @@ CASES: tuple[tuple[str, str, str], ...] = (
     ("dist_8", "wan21_1_3b_t2v_480p_81f_sp8", "dist_8/run_wan21_1_3b_t2v_480p_81f_sp8.sh"),
     ("dist_8", "wan21_1_3b_t2v_480p_81f_tp8", "dist_8/run_wan21_1_3b_t2v_480p_81f_tp8.sh"),
     ("single", "longcat_image_t2i_1344x768", "single/run_longcat_image_t2i_1344x768.sh"),
-    ("dist_8", "longcat_image_t2i_1344x768_cfg2_sp4", "dist_8/run_longcat_image_t2i_1344x768_cfg2_sp4.sh"),
+    ("dist_8", "z_image_t2i_1664x928_cfg2_sp4", "dist_8/run_z_image_t2i_1664x928_cfg2_sp4.sh"),
     ("single", "qwen_image_2512_t2i_1664x928", "single/run_qwen_image_2512_t2i_1664x928.sh"),
     ("dist_8", "qwen_image_2512_t2i_1664x928_cfg2_sp4", "dist_8/run_qwen_image_2512_t2i_1664x928_cfg2_sp4.sh"),
     ("single", "flux2_dev_t2i_1344x768", "single/run_flux2_dev_t2i_1344x768.sh"),
@@ -44,7 +44,7 @@ CASES: tuple[tuple[str, str, str], ...] = (
     ("single", "hunyuan3d", "single/run_hunyuan3d.sh"),
     ("single", "hunyuan_video_15_t2v_480p_121f", "single/run_hunyuan_video_15_t2v_480p_121f.sh"),
     ("single", "hunyuan_video_15_t2v_720p_121f", "single/run_hunyuan_video_15_t2v_720p_121f.sh"),
-    ("single", "ltx2_3_22b_dev_s2v_768x512_81f", "single/run_ltx2_3_22b_dev_s2v_768x512_81f.sh"),
+    ("single", "wan22_moe_a14b_t2v_480p_81f", "single/run_wan22_moe_a14b_t2v_480p_81f.sh"),
     ("single", "minimax_h3_t2v_480p_15s", "single/run_minimax_h3_t2v_480p_15s.sh"),
     ("single", "minimax_h3_t2v_720p_15s", "single/run_minimax_h3_t2v_720p_15s.sh"),
     ("dist_8", "minimax_h3_t2v_480p_15s_sp8", "dist_8/run_minimax_h3_t2v_480p_15s_sp8.sh"),

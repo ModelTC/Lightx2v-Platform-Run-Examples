@@ -2,7 +2,7 @@
 
 本分支用于在 **NVIDIA CUDA、沐曦 MetaX C500、寒武纪 MLU590** 上运行 [LightX2V](https://github.com/ModelTC/LightX2V) 离线性能测试。每个平台提供 **14 个单卡用例和 10 个八卡用例**，共 72 个 Shell 入口和 72 份 JSON 配置。
 
-所有用例配置 `infer_steps=10`，在加载 LightX2V 的 `base.sh` 后设置 `LIGHTX2V_PROFILE_OPS=1`。使用 dummy 权重测量推理耗时和算子运算量，生成内容不用于质量评估。单卡直接运行推理，八卡通过 `torchrun` 处理同一个样本，无需启动 HTTP 服务。
+各模型按对应示例设置采样步数，在加载 LightX2V 的 `base.sh` 后设置 `LIGHTX2V_PROFILE_OPS=1`。使用真实权重测量推理耗时和算子运算量，保存生成结果用于画质检查。单卡直接运行推理，八卡通过 `torchrun` 处理同一个样本，无需启动 HTTP 服务。
 
 | 平台 | 单卡入口 | 八卡入口 | 推理配置 | Attention |
 | --- | --- | --- | --- | --- |
@@ -12,7 +12,7 @@
 
 首次运行可从 [Wan2.1 单卡示例](#首次运行) 开始。完整用例见 [单样本单卡推理](#单样本单卡推理) 和 [单样本八卡推理](#单样本八卡推理)。运行后可查看 [日志与性能指标](#日志与性能指标)。
 
-NVIDIA 用例已有 H100 运行记录。沐曦和寒武纪目前只完成脚本和配置的静态检查，尚未在对应硬件上验证。
+旧版 H100 记录使用占位权重，不能作为当前真实权重的测试结果。沐曦和寒武纪目前只完成脚本和配置的静态检查，尚未在对应硬件上验证。
 
 ## 目录结构
 
@@ -23,9 +23,10 @@ NVIDIA 用例已有 H100 运行记录。沐曦和寒武纪目前只完成脚本�
 │   ├── metax/                          # single/ 和 dist_8/
 │   └── mlu/                            # single/ 和 dist_8/
 ├── scripts/
-│   ├── download_dummy_model.py         # 下载模型资源，在本地构造 dummy 权重
+│   ├── download_dummy_model.py         # 下载非权重资源并在本地构造占位权重
 │   ├── nvidia/
-│   │   ├── prepare_single_dummy_models.sh
+│   │   ├── prepare_models.sh           # 真实权重
+│   │   ├── prepare_single_dummy_models.sh  # 独立的 dummy 目录
 │   │   └── infer/
 │   │       ├── single/                 # 每个平台 14 个单卡脚本
 │   │       └── dist_8/                 # 每个平台 10 个八卡脚本
@@ -38,8 +39,7 @@ NVIDIA 用例已有 H100 运行记录。沐曦和寒武纪目前只完成脚本�
 │   │   └── run_infer_suite.py
 │   ├── lib/infer_runtime.sh            # 公共预检、进程管理、日志归档
 │   ├── preflight_infer.py              # 检查模型、配置、输入和并行规模
-│   ├── run_record.py                   # 生成 run.json 并解析性能指标
-│   └── tests/test_download_dummy_model.py
+│   └── run_record.py                   # 生成 run.json 并解析性能指标
 ├── logs/                               # 运行日志和套件汇总，不提交到 Git
 └── results/                            # Hunyuan3D 网格等运行产物，不提交到 Git
 ```
@@ -48,90 +48,57 @@ NVIDIA 用例已有 H100 运行记录。沐曦和寒武纪目前只完成脚本�
 
 ## 使用前准备
 
-各入口在脚本开头写明固定路径。更换部署目录时，同步修改脚本路径、批量工具中的项目根目录和 JSON 中的 `dit_original_ckpt`。
+各入口在脚本开头写明固定路径。更换部署目录时，同步修改脚本路径、批量工具中的项目根目录、Self-Forcing 的 DiT 路径和 MiniMax H3 的 LoRA 路径。
 
 | 资源 | NVIDIA | 沐曦、寒武纪 |
 | --- | --- | --- |
 | Examples 项目 | `/data/nvme1/wangshankun/x2v_platform_profile/Lightx2v-Platform-Run-Examples` | `/data/Lightx2v-Platform-Run-Examples` |
 | LightX2V 主项目 | `/data/nvme1/wangshankun/x2v_platform_profile/LightX2V` | `/data/LightX2V` |
-| dummy 模型根目录 | `/data/nvme1/dummy_models` | `/data/dummy_models` |
-| LTX-2.3 输入音频 | `/data/nvme1/wangshankun/x2v_platform_profile/LightX2V/assets/inputs/audio/seko_input.mp3` | `/data/LightX2V/assets/inputs/audio/seko_input.mp3` |
-| Hunyuan3D 输入图 | `/data/nvme0/wangyingrui/Hunyuan3D-2.1/assets/demo.png` | `/data/dummy_models/Hunyuan3D-2.1/assets/demo.png` |
+| 真实模型根目录 | `/data/nvme1/models` | `/data/nvme1/models` |
+| Hunyuan3D 输入图 | `/data/nvme1/models/Hunyuan3D-2.1/assets/demo.png` | `/data/nvme1/models/Hunyuan3D-2.1/assets/demo.png` |
 
 1. 在对应硬件环境中安装 LightX2V 及平台依赖，确认能导入 `lightx2v`。八卡用例还需要 `torchrun` 和可用的多卡通信环境。
-2. 下载器依赖 `huggingface_hub`、`requests` 和 `filelock`。构造 PyTorch ZIP 权重需要 PyTorch，从本地组件配置构造权重还需要对应的 `diffusers` 或 `transformers` 模型实现。
+2. 批量下载需要 Hugging Face CLI（`hf`）和 ModelScope CLI（`modelscope`）。
 3. NVIDIA 和沐曦通过 `CUDA_VISIBLE_DEVICES` 选择设备，寒武纪使用 `MLU_VISIBLE_DEVICES`。单卡默认使用 0 号卡，NVIDIA 的 Hunyuan3D 默认使用 7 号卡。八卡默认使用 0–7。
 
 ### 首次运行
 
-在 NVIDIA 机器上准备 Wan2.1 1.3B 并运行 480p、81 帧的单卡用例。首次准备模型需要联网，后续运行直接读取本地文件。
+在 NVIDIA 机器上下载 Wan2.1 1.3B 并运行单卡用例。
 
 ```bash
 cd /data/nvme1/wangshankun/x2v_platform_profile/Lightx2v-Platform-Run-Examples
-
-python scripts/download_dummy_model.py Wan-AI/Wan2.1-T2V-1.3B /data/nvme1/dummy_models/Wan2.1-T2V-1.3B \
-    --metadata-only diffusion_pytorch_model.safetensors
-
+hf download Wan-AI/Wan2.1-T2V-1.3B --local-dir /data/nvme1/models/Wan2.1-T2V-1.3B
 bash scripts/nvidia/infer/single/run_wan21_1_3b_t2v_480p_81f.sh
 ```
 
-沐曦和寒武纪机器使用相同的模型目录结构。在目标机器上执行准备命令。
+### 批量准备真实权重
 
-```bash
-cd /data/Lightx2v-Platform-Run-Examples
+三个平台共用相同的目录结构。运行 `bash scripts/nvidia/prepare_models.sh` 下载单卡与八卡所需的模型。请使用独立的真实权重目录，避免混入旧版占位文件。
 
-python scripts/download_dummy_model.py Wan-AI/Wan2.1-T2V-1.3B /data/dummy_models/Wan2.1-T2V-1.3B \
-    --metadata-only diffusion_pytorch_model.safetensors
-```
+- Self-Forcing 复用 Wan2.1 1.3B 的 T5 和 VAE，DiT 使用 `Self-Forcing/checkpoints/self_forcing_dmd.pt`，每个分块按原例的时间步序列去噪 4 次。Wan2.2 使用 T2V-A14B 的高噪声与低噪声两套权重。
+- MiniMax H3 使用 `MiniMaxAI/MiniMax-H3` 下的 T2AV 组件。单卡使用 8 步 Euler 和 v1.2 FL2V Turbo LoRA，八卡使用原版并行配置的 29 步。
+- LightX2V 只提供 Z-Image Turbo 示例，基础版按模型说明使用 50 步和 CFG 4。
+- HunyuanVideo 1.5 仅下载 480p 和 720p 的 T2V 模型，另准备 Qwen2.5-VL、ByT5 和 Glyph。Hunyuan3D 仅下载几何生成组件，输入图需另放在上表所列位置。
+- FLUX.2-dev 使用 ModelScope 上的 Diffusers 分片，无需根目录下重复的单文件权重。
 
-准备完成后，按平台选择一条命令。
+### 可选的 dummy 权重
 
-- 沐曦 C500 运行 `bash scripts/metax/infer/single/run_wan21_1_3b_t2v_480p_81f.sh`。
-- 寒武纪 MLU590 运行 `bash scripts/mlu/infer/single/run_wan21_1_3b_t2v_480p_81f.sh`。
+仅测性能时，可运行 `bash scripts/nvidia/prepare_single_dummy_models.sh`。它保留旧版 LTX 和 Z-Image-Turbo 的准备方式，也支持 Wan2.2、Z-Image 和当前用例的附加权重。数据写入 `/data/nvme1/dummy_models`，不会切换默认测试入口。请勿将此目录与真实权重目录混用。
 
-## 下载模型与本地构造 dummy 权重
-
-[下载器](scripts/download_dummy_model.py) 保留上游仓库的目录树和文件名，下载配置、分词器、分片索引等非权重文件。默认通过 HTTP Range 读取权重文件头或 ZIP 目录中的结构信息，在本地生成稀疏的零值权重。远端未正确响应范围请求时，下载器会报错退出，避免下载完整权重。
-
-### 批量准备
-
-[批量准备脚本](scripts/nvidia/prepare_single_dummy_models.sh) 覆盖单卡和八卡用例所需的模型及辅助组件。脚本固定使用 NVIDIA 的目录。沐曦、寒武纪可按脚本中的模型清单和参数准备相同文件，输出到 `/data/dummy_models`。
-
-```bash
-cd /data/nvme1/wangshankun/x2v_platform_profile/Lightx2v-Platform-Run-Examples
-bash scripts/nvidia/prepare_single_dummy_models.sh
-```
-
-| 模型 | 准备说明 |
-| --- | --- |
-| Wan2.1 1.3B、Self-Forcing | 共用 `Wan2.1-T2V-1.3B`。DiT 文件只保存 `_tensor_meta`，配置启用 `dummy_model=true`，由 LightX2V 按形状和类型创建张量 |
-| MiniMax H3 | 使用 `MiniMaxAI/MiniMax-H3` 的文本生成组件。未使用的 `FL2VA/`、`Ref2VA/` 和 `transformer_ref/` 权重保留为空文件 |
-| HunyuanVideo 1.5 | 额外准备 Qwen2.5-VL、ByT5 和 Glyph-SDXL-v2。批量脚本从 ModelScope 获取 Glyph-SDXL-v2 |
-| LTX-2.3 | `model_path` 指向 `LTX-2`，DiT 文件位于 `LTX-2.3/ltx-2.3-22b-dev.safetensors`。两个目录都要保留 |
-| Hunyuan3D 2.1 | 使用 `--hunyuan3d-surface` 构造可导出网格的形状权重，另备 500×500 RGBA 输入图。几何解码与导出需要 `scikit-image` 和 `trimesh` |
-| FLUX.2-dev | 从 Hugging Face 准备时需要仓库访问权限。已有本地组件配置和索引时可离线构造 |
-| Qwen-Image-2512、LongCat-Image、Z-Image-Turbo | 使用下载器默认的稀疏权重模式 |
-
-### 分步准备与离线构造
-
-需要先检查目录树时，第一条命令下载非权重资源并创建零字节占位文件。第二条命令仍需联网读取权重元数据，将空文件补齐到可加载状态。
+[下载器](scripts/download_dummy_model.py) 需要 `huggingface_hub`、`requests`、`filelock` 和 PyTorch。它下载非权重文件并保留目录结构，通过 HTTP Range 读取权重元数据，默认在本地构造稀疏零值权重。以 Wan2.1 为例，可分两步准备。
 
 ```bash
 python scripts/download_dummy_model.py Wan-AI/Wan2.1-T2V-1.3B /data/nvme1/dummy_models/Wan2.1-T2V-1.3B --prepare-only
 python scripts/download_dummy_model.py Wan-AI/Wan2.1-T2V-1.3B /data/nvme1/dummy_models/Wan2.1-T2V-1.3B --metadata-only diffusion_pytorch_model.safetensors
 ```
 
-已有组件的 `config.json` 和相应分片索引时，可用 `--from-config` 直接在本地构造 safetensors。以 FLUX.2-dev 为例，分别处理三个组件。
+第一步创建空权重文件，第二步为 DiT 写入张量元数据并构造其他组件。使用该 DiT 时，在独立的配置副本中设置 `dummy_model=true`，将 `dit_original_ckpt` 指向该文件，将 `t5_original_ckpt`、`vae_path` 设为空字符串。启动时传入对应的 dummy 模型目录和配置副本。MiniMax H3 的 dummy 模型沿用 `dummy_models/MiniMax-H3` 路径，使用 LoRA 时也要调整配置中的路径。
+
+如果 FLUX.2-dev 的远程仓库需要授权，已有组件配置和分片索引时可用 `--from-config` 离线构造。对 `transformer`、`text_encoder` 和 `vae` 分别执行以下示例中的命令，并安装相应的 Diffusers 或 Transformers 依赖。
 
 ```bash
 python scripts/download_dummy_model.py --from-config /data/nvme1/dummy_models/FLUX.2-dev/transformer /data/nvme1/dummy_models/FLUX.2-dev/transformer
-python scripts/download_dummy_model.py --from-config /data/nvme1/dummy_models/FLUX.2-dev/text_encoder /data/nvme1/dummy_models/FLUX.2-dev/text_encoder
-python scripts/download_dummy_model.py --from-config /data/nvme1/dummy_models/FLUX.2-dev/vae /data/nvme1/dummy_models/FLUX.2-dev/vae
 ```
-
-下载器会跳过已有的非空权重。更换版本或权重构造方式时，建议使用新目录。稀疏文件的逻辑大小可能接近完整权重，实际磁盘占用可用 `du -sh` 查看。跨机器复制时需保留稀疏文件结构，例如使用 `rsync -aS`。
-
-可在项目根目录运行 `python -m unittest -v scripts.tests.test_download_dummy_model`，离线检查占位文件、元数据、稀疏权重和 HTTP Range 处理。
 
 ## 单样本单卡推理
 
@@ -139,20 +106,20 @@ python scripts/download_dummy_model.py --from-config /data/nvme1/dummy_models/FL
 
 | 用例 | 目标规格 | 步数 | CPU offload | 入口脚本 |
 | --- | --- | ---: | --- | --- |
-| Wan2.1 T2V 1.3B | 832×480，81 帧 | 10 | 无 | `run_wan21_1_3b_t2v_480p_81f.sh` |
-| Wan2.1 T2V 1.3B | 1280×720，81 帧 | 10 | 无 | `run_wan21_1_3b_t2v_720p_81f.sh` |
-| Wan2.1 Self-Forcing 1.3B | 832×480，81 帧 | 10 | 无 | `run_wan21_1_3b_self_forcing_t2v_480p_81f.sh` |
-| Wan2.1 Self-Forcing 1.3B | 1280×720，81 帧 | 10 | 无 | `run_wan21_1_3b_self_forcing_t2v_720p_81f.sh` |
-| MiniMax H3 480p | 832×480，362 帧 | 10 | DiT block、文本编码器、VAE | `run_minimax_h3_t2v_480p_15s.sh` |
-| MiniMax H3 720p | 1280×704，362 帧 | 10 | DiT block、文本编码器、VAE | `run_minimax_h3_t2v_720p_15s.sh` |
-| HunyuanVideo 1.5 T2V | 848×480，121 帧 | 10 | NVIDIA、沐曦卸载 Qwen2.5-VL | `run_hunyuan_video_15_t2v_480p_121f.sh` |
-| HunyuanVideo 1.5 T2V | 1264×720，121 帧 | 10 | NVIDIA、沐曦卸载 Qwen2.5-VL | `run_hunyuan_video_15_t2v_720p_121f.sh` |
-| LTX-2.3 S2V 22B dev | 768×512，81 帧 | 10 | DiT model、Gemma | `run_ltx2_3_22b_dev_s2v_768x512_81f.sh` |
-| FLUX.2-dev T2I | 1344×768 | 10 | NVIDIA、沐曦用 block，寒武纪用 model 并卸载 Mistral3 | `run_flux2_dev_t2i_1344x768.sh` |
-| Qwen-Image-2512 T2I | 1664×928 | 10 | 仅沐曦卸载 DiT 和 Qwen2.5-VL | `run_qwen_image_2512_t2i_1664x928.sh` |
-| LongCat-Image T2I | 1344×768 | 10 | 无 | `run_longcat_image_t2i_1344x768.sh` |
-| Z-Image-Turbo T2I | 1664×928 | 10 | 无 | `run_z_image_turbo_t2i_1664x928.sh` |
-| Hunyuan3D 2.1 I23D | 500×500 输入图，输出 GLB | 10 | 无 | `run_hunyuan3d.sh` |
+| Wan2.1 T2V 1.3B | 832×480，81 帧 | 50 | 无 | `run_wan21_1_3b_t2v_480p_81f.sh` |
+| Wan2.1 T2V 1.3B | 1280×720，81 帧 | 50 | 无 | `run_wan21_1_3b_t2v_720p_81f.sh` |
+| Wan2.1 Self-Forcing 1.3B | 832×480，81 帧 | 4/分块 | 无 | `run_wan21_1_3b_self_forcing_t2v_480p_81f.sh` |
+| Wan2.1 Self-Forcing 1.3B | 1280×720，81 帧 | 4/分块 | 无 | `run_wan21_1_3b_self_forcing_t2v_720p_81f.sh` |
+| MiniMax H3 480p | 832×480，362 帧 | 8 | DiT block、文本编码器、VAE | `run_minimax_h3_t2v_480p_15s.sh` |
+| MiniMax H3 720p | 1280×704，362 帧 | 8 | DiT block、文本编码器、VAE | `run_minimax_h3_t2v_720p_15s.sh` |
+| HunyuanVideo 1.5 T2V | 848×480，121 帧 | 50 | NVIDIA、沐曦卸载 Qwen2.5-VL | `run_hunyuan_video_15_t2v_480p_121f.sh` |
+| HunyuanVideo 1.5 T2V | 1264×720，121 帧 | 50 | NVIDIA、沐曦卸载 Qwen2.5-VL | `run_hunyuan_video_15_t2v_720p_121f.sh` |
+| Wan2.2 T2V A14B | 832×480，81 帧 | 40 | DiT model、T5 | `run_wan22_moe_a14b_t2v_480p_81f.sh` |
+| FLUX.2-dev T2I | 1344×768 | 50 | NVIDIA、沐曦用 block，寒武纪用 model 并卸载 Mistral3 | `run_flux2_dev_t2i_1344x768.sh` |
+| Qwen-Image-2512 T2I | 1664×928 | 50 | 仅沐曦卸载 DiT 和 Qwen2.5-VL | `run_qwen_image_2512_t2i_1664x928.sh` |
+| LongCat-Image T2I | 1344×768 | 50 | 无 | `run_longcat_image_t2i_1344x768.sh` |
+| Z-Image T2I | 1664×928 | 50 | 无 | `run_z_image_t2i_1664x928.sh` |
+| Hunyuan3D 2.1 I23D | 500×500 输入图，输出 GLB | 50 | 无 | `run_hunyuan3d.sh` |
 
 MiniMax H3 的文件名沿用 `t2v`，实际调用 `t2av` 生成音视频。两个分辨率均为 24 FPS，362 帧约为 15.08 秒。模型要求宽高为 32 的倍数，720p 档实际使用 1280×704。Hunyuan3D 只运行几何生成阶段，跳过贴图。
 
@@ -173,14 +140,14 @@ NVIDIA 的 Qwen-Image-2512 单卡脚本将 `offload_strategy` 标记为 `model+c
 | Wan2.1 T2V 1.3B | SP8 | 832×480，81 帧 | `run_wan21_1_3b_t2v_480p_81f_sp8.sh` |
 | Wan2.1 T2V 1.3B | TP8 | 832×480，81 帧 | `run_wan21_1_3b_t2v_480p_81f_tp8.sh` |
 | Qwen-Image-2512 T2I | CFG2×SP4 | 1664×928 | `run_qwen_image_2512_t2i_1664x928_cfg2_sp4.sh` |
-| LongCat-Image T2I | CFG2×SP4 | 1344×768 | `run_longcat_image_t2i_1344x768_cfg2_sp4.sh` |
+| Z-Image T2I | CFG2×SP4 | 1664×928 | `run_z_image_t2i_1664x928_cfg2_sp4.sh` |
 
 FLUX.2-dev 的 SP8 使用 `unload_modules` 分阶段加载和释放组件，TP8 则卸载 Mistral3 和 VAE。MiniMax H3 的 SP8 和 TP8 均启用 DiT block、文本编码器和 VAE 的 CPU offload。其余八卡用例关闭 CPU offload。
 
 **Wan2.1 1.3B 八卡需要配套的 LightX2V 引擎。** 模型有 12 个注意力头，无法均分到 8 张卡。以下逻辑由独立的 LightX2V 仓库实现，部署时需要确认引擎支持这两个配置项。
 
 - SP8 使用 `parallel.wan_pad_attention_heads`。通信前将头数从 12 补到 16，注意力计算完成后裁回 12 个头。算子统计包含补齐开销。
-- TP8 使用 `parallel.wan_uneven_attention_heads` 和 `dummy_model=true`。前四张卡各处理 2 个头，后四张卡各处理 1 个头。权重按完整的头分片，RMSNorm 仍按全局 1536 维计算。各卡负载不同。
+- TP8 使用 `parallel.wan_uneven_attention_heads` 和 `parallel.tp_load_mode=local`。前四张卡各处理 2 个头，后四张卡各处理 1 个头。权重按完整的头分片，RMSNorm 仍按全局 1536 维计算。各卡负载不同。
 
 例如，在 NVIDIA 机器上对比 FLUX.2-dev 的 SP8 与 TP8。
 
@@ -222,7 +189,7 @@ bash scripts/metax/run_all_detached.sh \
 
 ## 日志与性能指标
 
-普通用例由 [公共运行脚本](scripts/lib/infer_runtime.sh) 归档。图像和视频用例默认不保存最终 PNG 或 MP4。下面的 `<平台>` 为 `nvidia`、`metax` 或 `mlu`，`<运行目录>` 为 `single` 或 `dist_8`。
+普通用例由 [公共运行脚本](scripts/lib/infer_runtime.sh) 归档。图像和视频用例保存到 `results/<平台>/infer/<运行目录>/<case_id>/<run_id>/output.png` 或同目录的 `output.mp4`。下面的 `<平台>` 为 `nvidia`、`metax` 或 `mlu`，`<运行目录>` 为 `single` 或 `dist_8`。
 
 ```text
 logs/<平台>/infer/<运行目录>/<case_id>/<run_id>/

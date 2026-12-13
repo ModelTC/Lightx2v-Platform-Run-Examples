@@ -3,9 +3,9 @@ set -eo pipefail
 
 repo_path=/data/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/LightX2V
-model_path=/data/dummy_models/Hunyuan3D-2.1
+model_path=/data/nvme1/models/Hunyuan3D-2.1
 config_path="${repo_path}/configs/mlu/single/hunyuan3d_shape.json"
-image_path=/data/dummy_models/Hunyuan3D-2.1/assets/demo.png
+image_path=/data/nvme1/models/Hunyuan3D-2.1/assets/demo.png
 
 case_id=hunyuan3d
 model_id=Hunyuan3D-2.1
@@ -18,7 +18,7 @@ result_ext=glb
 output_width=500
 output_height=500
 output_frames=1
-infer_steps=10
+infer_steps=50
 offload_strategy=none
 reference_script="${lightx2v_path}/scripts/hunyuan3d/run_hunyuan3d.sh"
 world_size=1

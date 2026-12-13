@@ -3,7 +3,7 @@ set -eo pipefail
 
 repo_path=/data/nvme1/wangshankun/x2v_platform_profile/Lightx2v-Platform-Run-Examples
 lightx2v_path=/data/nvme1/wangshankun/x2v_platform_profile/LightX2V
-model_path=/data/nvme1/dummy_models/Hunyuan3D-2.1
+model_path=/data/nvme1/models/Hunyuan3D-2.1
 config_path="${repo_path}/configs/nvidia/single/hunyuan3d_shape.json"
 shape_site_packages=/data/nvme1/wangshankun/x2v_platform_profile/hunyuan3d_runtime/shape_python
 
@@ -27,7 +27,7 @@ source "${lightx2v_path}/scripts/base/base.sh"
 export LIGHTX2V_PROFILE_OPS=1
 export DTYPE=FP16
 
-image_path=/data/nvme0/wangyingrui/Hunyuan3D-2.1/assets/demo.png
+image_path=/data/nvme1/models/Hunyuan3D-2.1/assets/demo.png
 output_dir="${repo_path}/results/nvidia/infer/single/hunyuan3d"
 mesh_path="${output_dir}/demo.glb"
 
