@@ -1,7 +1,7 @@
 {
     "infer_steps": 8,
     "scheduler_type": "euler",
-    "lora_mode": "consumer",
+    "lora_mode": "merge",
     "lora_configs": [
         {
             "path": "/data/nvme1/models/lightx2v/Minimax-h3-Turbo/minimax_h3_fl2v_turbo_8step_v1.2_768p_bf16.safetensors",
